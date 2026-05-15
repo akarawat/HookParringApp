@@ -6,6 +6,7 @@
 
 using System;
 using System.Drawing;
+using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -87,6 +88,7 @@ namespace HookParringApp.Forms
             RefreshAllCards();
             SyncUI();
         }
+
         private void LoadAppIcon()
         {
             try
@@ -101,13 +103,14 @@ namespace HookParringApp.Forms
             }
             catch { /* ถ้า icon ไม่มีให้ข้ามไป ไม่ crash */ }
         }
+
         // ─────────────────────────────────────────────────────────────
         //  UI Construction
         // ─────────────────────────────────────────────────────────────
 
         private void BuildUI()
         {
-            Text = "Bernina BT. Hook Parring  —  Measurement System";
+            Text = "Hook Parring  —  Measurement System  (v2)";
             Size = new Size(1100, 860);
             MinimumSize = new Size(1000, 760);
             BackColor = BG;
@@ -795,19 +798,139 @@ namespace HookParringApp.Forms
 
         private static Panel Gap(int w) => new() { Width = w, Height = 10, BackColor = Color.Transparent };
 
-        private void InitializeComponent()
-        {
-
-        }
-
         // ─────────────────────────────────────────────────────────────
-        //  Cleanup
+        //  Exit Password Guard
         // ─────────────────────────────────────────────────────────────
 
         private void OnClosing(object? sender, FormClosingEventArgs e)
         {
+            // ถามรหัสผ่านก่อนออกจากโปรแกรมทุกกรณี
+            if (!ConfirmExit())
+            {
+                e.Cancel = true;   // ยกเลิกการปิด
+                return;
+            }
+
+            // รหัสถูก → cleanup แล้วออก
             _reader.Dispose();
             _api.Dispose();
+        }
+
+        /// <summary>
+        /// แสดง popup ขอรหัสผ่าน คืนค่า true ถ้าถูกต้อง
+        /// </summary>
+        private bool ConfirmExit()
+        {
+            using var dlg = new ExitPasswordDialog();
+            var result = dlg.ShowDialog(this);
+            if (result != DialogResult.OK) return false;
+            return dlg.EnteredPassword == _cfg.ExitPassword;
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    //  Exit Password Dialog
+    // ─────────────────────────────────────────────────────────────
+
+    internal sealed class ExitPasswordDialog : Form
+    {
+        public string EnteredPassword { get; private set; } = string.Empty;
+
+        private readonly TextBox _txtPwd;
+
+        private static readonly Color BG = Color.FromArgb(30, 30, 38);
+        private static readonly Color INP = Color.FromArgb(50, 52, 65);
+        private static readonly Color TXT = Color.FromArgb(230, 232, 238);
+        private static readonly Color RED = Color.FromArgb(200, 58, 50);
+        private static readonly Color GREEN = Color.FromArgb(39, 174, 96);
+        private static readonly Color GRAY = Color.FromArgb(100, 102, 112);
+
+        public ExitPasswordDialog()
+        {
+            Text = "ยืนยันการปิดโปรแกรม";
+            Size = new Size(380, 220);
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            StartPosition = FormStartPosition.CenterParent;
+            MaximizeBox = false;
+            MinimizeBox = false;
+            BackColor = BG;
+            ForeColor = TXT;
+            Font = new Font("Segoe UI", 10f);
+
+            // ── Icon คำเตือน ────────────────────────────────
+            var lblIcon = new Label
+            {
+                Text = "🔒",
+                Font = new Font("Segoe UI", 22f),
+                ForeColor = Color.FromArgb(220, 160, 30),
+                Location = new Point(24, 24),
+                Size = new Size(48, 48),
+                TextAlign = ContentAlignment.MiddleCenter
+            };
+
+            // ── ข้อความ ─────────────────────────────────────
+            var lblMsg = new Label
+            {
+                Text = "กรุณาระบุรหัสผ่านผู้ดูแลระบบ\nเพื่อยืนยันการปิดโปรแกรม",
+                ForeColor = TXT,
+                Font = new Font("Segoe UI", 9.5f),
+                Location = new Point(80, 26),
+                Size = new Size(270, 46),
+                TextAlign = ContentAlignment.MiddleLeft
+            };
+
+            // ── Password Input ───────────────────────────────
+            _txtPwd = new TextBox
+            {
+                UseSystemPasswordChar = true,
+                BackColor = INP,
+                ForeColor = Color.FromArgb(180, 220, 255),
+                BorderStyle = BorderStyle.FixedSingle,
+                Font = new Font("Consolas", 12f),
+                Location = new Point(24, 92),
+                Size = new Size(326, 30),
+                TextAlign = HorizontalAlignment.Center
+            };
+            _txtPwd.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter) TryConfirm(); };
+
+            // ── Buttons ──────────────────────────────────────
+            var btnOk = new Button
+            {
+                Text = "✔  ยืนยัน",
+                BackColor = RED,
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI", 9f, FontStyle.Bold),
+                Location = new Point(148, 140),
+                Size = new Size(100, 34),
+                Cursor = Cursors.Hand
+            };
+            btnOk.FlatAppearance.BorderSize = 0;
+            btnOk.Click += (_, _) => TryConfirm();
+
+            var btnCancel = new Button
+            {
+                Text = "ยกเลิก",
+                BackColor = GRAY,
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI", 9f),
+                Location = new Point(256, 140),
+                Size = new Size(94, 34),
+                Cursor = Cursors.Hand,
+                DialogResult = DialogResult.Cancel
+            };
+            btnCancel.FlatAppearance.BorderSize = 0;
+
+            Controls.AddRange(new Control[] { lblIcon, lblMsg, _txtPwd, btnOk, btnCancel });
+            CancelButton = btnCancel;
+            ActiveControl = _txtPwd;
+        }
+
+        private void TryConfirm()
+        {
+            EnteredPassword = _txtPwd.Text;
+            DialogResult = DialogResult.OK;
         }
     }
 }

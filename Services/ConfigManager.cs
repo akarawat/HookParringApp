@@ -60,6 +60,7 @@ namespace HookParringApp.Services
             w.WriteLine("[Settings]");
             w.WriteLine($"AutoSend={(cfg.AutoSend ? "1" : "0")}");
             w.WriteLine($"TargetApi={cfg.TargetApi}");
+            w.WriteLine($"ExitPassword={cfg.ExitPassword}");
             w.WriteLine();
 
             for (int i = 0; i < 4; i++)
@@ -130,8 +131,9 @@ namespace HookParringApp.Services
                         break;
 
                     case "Settings":
-                        if (key == "AutoSend" ) cfg.AutoSend  = val == "1";
-                        if (key == "TargetApi") cfg.TargetApi = val.ToLower();
+                        if (key == "AutoSend" ) cfg.AutoSend     = val == "1";
+                        if (key == "TargetApi") cfg.TargetApi    = val.ToLower();
+                        if (key == "ExitPassword") cfg.ExitPassword = val;
                         break;
 
                     default:

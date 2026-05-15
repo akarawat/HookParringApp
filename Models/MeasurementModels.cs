@@ -87,6 +87,9 @@ namespace HookParringApp.Models
         /// <summary>ส่ง API อัตโนมัติเมื่อ Enabled device ครบทุกตัว</summary>
         public bool             AutoSend    { get; set; } = true;
 
+        /// <summary>รหัสผ่านสำหรับปิดโปรแกรม</summary>
+        public string           ExitPassword { get; set; } = "admin1234";
+
         /// <summary>"body" หรือ "guideway"</summary>
         public string           TargetApi   { get; set; } = "body";
     }
@@ -122,7 +125,8 @@ namespace HookParringApp.Models
         public void Reset()
         {
             HasReading = false;
-            //Value      = 0;
+            // ไม่ล้าง Value และ DeviceId
+            // → manual send ยังใช้ค่าล่าสุดได้เสมอ
             ReadTime   = null;
         }
     }
